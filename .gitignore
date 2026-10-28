@@ -1,0 +1,16 @@
+models/*.onnx
+models/*.bin
+output/
+__pycache__/
+.venv/
+
+# web app
+.env
+.env.*
+!.env.example
+data/
+storage/
+node_modules/
+.next/
+.pytest_cache/
+.ruff_cache/

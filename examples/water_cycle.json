@@ -1,0 +1,70 @@
+{
+  "title": "The Water Cycle",
+  "mood": "inspiring",
+  "theme": "dark",
+  "accent": "#38BDF8",
+  "scenes": [
+    {
+      "narration": "Have you ever wondered where rain comes from? Let's follow a single drop of water on its journey.",
+      "visual": "Title with a water drop and a curious student",
+      "background": "sky",
+      "elements": [
+        {"type": "title", "text": "The Water Cycle", "pos": "top", "enter": "type"},
+        {"type": "icon", "name": "water_drop", "pos": "center", "size": "large", "enter": "pop", "loop": "bounce"},
+        {"type": "character", "pose": "think", "pos": "left", "facing": "right", "say": "Where does rain come from?"}
+      ]
+    },
+    {
+      "narration": "First, the sun heats water in oceans and lakes. The water turns into vapour and rises into the sky. This is evaporation.",
+      "visual": "Sun heating the ocean, arrow going up labelled evaporation",
+      "background": "ocean",
+      "elements": [
+        {"type": "icon", "name": "sun", "pos": "top_right", "size": "medium", "enter": "pop", "loop": "spin"},
+        {"type": "icon", "name": "water_drop", "pos": [0.4, 0.78], "size": "small", "enter": "fade_in", "motion": {"to": [0.4, 0.3], "start": 0.3, "end": 0.9}},
+        {"type": "arrow", "from": [0.55, 0.8], "to": [0.55, 0.35], "text": "rises", "start": 0.2},
+        {"type": "label", "text": "Evaporation", "pos": "bottom_left", "start": 0.35}
+      ]
+    },
+    {
+      "narration": "High up, the vapour cools down and forms tiny droplets. Together they make clouds. This is condensation.",
+      "visual": "Clouds forming in the sky, label condensation",
+      "background": "mountains",
+      "elements": [
+        {"type": "icon", "name": "cloud", "pos": "left", "size": "large", "enter": "slide_right", "loop": "float"},
+        {"type": "icon", "name": "cloud", "pos": "right", "size": "medium", "enter": "slide_left", "loop": "float", "start": 0.15},
+        {"type": "icon", "name": "snowflake", "pos": "center", "size": "small", "enter": "pop", "loop": "spin", "label": "cools down"},
+        {"type": "label", "text": "Condensation", "pos": "bottom"}
+      ]
+    },
+    {
+      "narration": "Surprise! When clouds get too heavy, the water falls back down as rain, snow or hail. This is precipitation.",
+      "visual": "Rain cloud with lightning, a student with an umbrella reaction",
+      "background": "night",
+      "elements": [
+        {"type": "icon", "name": "lightning", "pos": "top", "size": "large", "enter": "pop", "loop": "shake"},
+        {"type": "icon", "name": "cloud_rain", "pos": "top_left", "size": "medium", "enter": "fade_in"},
+        {"type": "character", "pose": "jump", "pos": "right", "facing": "left", "say": "It's raining!"},
+        {"type": "label", "text": "Precipitation", "pos": "bottom_left"}
+      ]
+    },
+    {
+      "narration": "Most of the Earth's surface is covered by water, and it keeps moving through this cycle again and again.",
+      "visual": "Counter showing 71 percent and a globe",
+      "background": "space",
+      "elements": [
+        {"type": "icon", "name": "globe", "pos": "left", "size": "large", "enter": "grow", "loop": "float"},
+        {"type": "counter", "value": 71, "suffix": "%", "label": "of Earth's surface is water", "pos": "right"}
+      ]
+    },
+    {
+      "narration": "So remember the four steps: evaporation, condensation, precipitation and collection. And the cycle starts all over again!",
+      "visual": "Flow diagram of the four steps",
+      "background": "classroom",
+      "elements": [
+        {"type": "title", "text": "Remember the cycle", "pos": "top"},
+        {"type": "flow", "steps": ["Evaporation", "Condensation", "Precipitation", "Collection"], "pos": "center"},
+        {"type": "icon", "name": "check", "pos": "bottom", "size": "small", "enter": "pop", "start": 0.7}
+      ]
+    }
+  ]
+}

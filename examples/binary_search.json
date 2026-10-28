@@ -1,0 +1,54 @@
+{
+  "title": "Binary Search in 40 Seconds",
+  "mood": "upbeat",
+  "theme": "dark",
+  "accent": "#7C5CFF",
+  "scenes": [
+    {
+      "narration": "Imagine finding one name in a phone book with a million entries. Checking every page would take forever.",
+      "visual": "Title, a book icon and a confused student",
+      "background": "abstract",
+      "elements": [
+        {"type": "title", "text": "Binary Search", "pos": "top", "enter": "type"},
+        {"type": "icon", "name": "book", "pos": "center", "size": "large", "enter": "pop", "loop": "float"},
+        {"type": "character", "pose": "think", "pos": "left", "say": "Page by page? No way!"},
+        {"type": "counter", "value": 1000000, "label": "entries", "pos": "right"}
+      ]
+    },
+    {
+      "narration": "Binary search is smarter. Look at the middle item, decide which half the answer is in, and throw the other half away.",
+      "visual": "Flow of the algorithm steps",
+      "background": "plain",
+      "elements": [
+        {"type": "flow", "steps": ["Look at middle", "Compare", "Keep one half", "Repeat"], "pos": "center"},
+        {"type": "label", "text": "Divide and conquer", "pos": "bottom"}
+      ]
+    },
+    {
+      "narration": "In Python it is just a few lines. Two pointers, low and high, move closer until they meet the target.",
+      "visual": "Python code typing in, laptop icon",
+      "background": "plain",
+      "elements": [
+        {"type": "code", "language": "python", "pos": "center_left", "code": "def binary_search(arr, target):\n    low, high = 0, len(arr) - 1\n    while low <= high:\n        mid = (low + high) // 2\n        if arr[mid] == target:\n            return mid\n        elif arr[mid] < target:\n            low = mid + 1\n        else:\n            high = mid - 1\n    return -1  # not found"},
+        {"type": "icon", "name": "laptop", "pos": "right", "size": "medium", "enter": "pop", "label": "O(log n)"}
+      ]
+    },
+    {
+      "narration": "Here is the surprise. Linear search may need a million checks, but binary search needs only about twenty.",
+      "visual": "Bar chart comparing checks",
+      "background": "abstract",
+      "elements": [
+        {"type": "chart", "labels": ["Linear", "Binary"], "values": [1000000, 20], "title": "Worst-case checks for 1,000,000 items", "pos": "center"}
+      ]
+    },
+    {
+      "narration": "So remember: only on sorted data, halve the search space every step, and you will find anything fast.",
+      "visual": "Bullet summary and a cheering student",
+      "background": "classroom",
+      "elements": [
+        {"type": "bullets", "items": ["Data must be sorted", "Halve every step", "O(log n) time"], "pos": "right"},
+        {"type": "character", "pose": "cheer", "pos": "left"}
+      ]
+    }
+  ]
+}

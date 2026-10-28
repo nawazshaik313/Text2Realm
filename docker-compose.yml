@@ -1,0 +1,43 @@
+# Local stack in Docker: API + worker (+ frontend from phase A4).
+# Ollama is NOT in Docker here: Docker on macOS has no access to the Apple GPU (Metal), so Qwen would run on the CPU
+# several times slower. It stays on the Mac and the containers reach it at host.docker.internal.
+#   docker compose up --build        then open http://localhost:8000/health
+
+x-backend: &backend
+  build:
+    context: .
+    dockerfile: backend/Dockerfile
+  env_file: .env
+  environment:
+    DATABASE_URL: sqlite:////data/app.db
+    STORAGE_DIR: /data/storage
+    MODELS_DIR: /app/models
+    OLLAMA_HOST: http://host.docker.internal:11434
+  volumes:
+    - appdata:/data
+    - ./models:/app/models:ro          # Kokoro voice files (python download_models.py)
+  extra_hosts:
+    - "host.docker.internal:host-gateway"
+  restart: unless-stopped
+
+services:
+  backend:
+    <<: *backend
+    ports:
+      - "8000:8000"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8000/health"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+      start_period: 20s
+
+  worker:
+    <<: *backend
+    command: ["python", "-m", "backend.worker"]
+    depends_on:
+      backend:
+        condition: service_healthy   # the API runs the database migrations first
+
+volumes:
+  appdata:

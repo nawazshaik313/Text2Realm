@@ -1,0 +1,62 @@
+{
+  "title": "Ohm's Law (CBSE Class 10 Physics)",
+  "mood": "inspiring",
+  "theme": "dark",
+  "accent": "#22C55E",
+  "audience": "cbse10",
+  "subject": "physics",
+  "scenes": [
+    {
+      "narration": "Why does a bulb glow when you close a switch? Let's understand it with Ohm's law, from Chapter 11, Electricity.",
+      "visual": "Title, glowing bulb, student wondering",
+      "background": "abstract",
+      "elements": [
+        {"type": "title", "text": "Ohm's Law", "pos": "top", "enter": "type"},
+        {"type": "icon", "name": "lightbulb", "pos": "center", "size": "large", "enter": "pop", "loop": "pulse"},
+        {"type": "character", "pose": "think", "pos": "left", "say": "Why does it glow?"},
+        {"type": "label", "text": "Class 10 • Electricity", "pos": "right", "start": 0.4}
+      ]
+    },
+    {
+      "narration": "Here is a simple circuit: a cell, a switch, a bulb and a resistor connected in series. When the switch is closed, current flows through the circuit.",
+      "visual": "Series circuit with moving current",
+      "background": "plain",
+      "elements": [
+        {"type": "circuit", "components": ["battery", "switch", "bulb", "resistor", "ammeter"], "labels": ["6 V", "", "", "R = 3 Ω", "2 A"], "pos": "center"}
+      ]
+    },
+    {
+      "narration": "Ohm's law says the potential difference across a conductor is directly proportional to the current through it, at constant temperature.",
+      "visual": "Equation V = IR with derivation of I and R",
+      "background": "classroom",
+      "elements": [
+        {"type": "equation", "lines": ["V \\propto I", "V = I R", "R = \\frac{V}{I} = \\frac{6\\,V}{2\\,A} = 3\\,\\Omega"], "pos": "center", "highlight": true, "label": "R is the resistance, measured in ohms (Ω)"}
+      ]
+    },
+    {
+      "narration": "If we plot voltage against current for a resistor, we get a straight line through the origin. The slope of the line is the resistance.",
+      "visual": "V-I graph straight line",
+      "background": "plain",
+      "elements": [
+        {"type": "graph", "curves": [{"points": [[0, 0], [0.5, 1.5], [1, 3], [1.5, 4.5], [2, 6]], "label": "R = 3 Ω"}], "x_label": "I (A)", "y_label": "V (volt)", "title": "V–I graph", "pos": "left"},
+        {"type": "text", "text": "Straight line ⇒ V ∝ I", "pos": "right", "start": 0.5}
+      ]
+    },
+    {
+      "narration": "Different materials resist current differently. Metals like copper are good conductors, while glass and rubber are insulators.",
+      "visual": "Table of materials",
+      "background": "plain",
+      "elements": [
+        {"type": "table", "columns": ["Material", "Type", "Used for"], "rows": [["Copper", "Conductor", "Wires"], ["Nichrome", "High resistance", "Heaters"], ["Glass", "Insulator", "Bulb cover"], ["Rubber", "Insulator", "Wire coating"]], "pos": "center"}
+      ]
+    },
+    {
+      "narration": "Quick question! A 12 volt battery drives a current of 3 amperes through a resistor. What is its resistance? It is 4 ohms, because R equals V divided by I.",
+      "visual": "MCQ quiz",
+      "background": "abstract",
+      "elements": [
+        {"type": "quiz", "question": "A 12 V battery drives 3 A through a resistor. What is R?", "options": ["36 Ω", "4 Ω", "0.25 Ω", "15 Ω"], "answer": 1, "explanation": "R = V / I = 12 / 3 = 4 Ω"}
+      ]
+    }
+  ]
+}

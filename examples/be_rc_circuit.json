@@ -1,0 +1,61 @@
+{
+  "title": "RC Circuit Charging (B.E. Basic Electrical)",
+  "subject": "electrical",
+  "audience": "be",
+  "mood": "inspiring",
+  "theme": "dark",
+  "accent": "#38BDF8",
+  "scenes": [
+    {
+      "narration": "A camera flash waits a moment before it is ready, because a capacitor is charging through a resistor. Let's analyse this RC circuit step by step.",
+      "visual": "Title, camera icon, battery",
+      "background": "abstract",
+      "elements": [
+        {"type": "title", "text": "RC Circuit: Charging", "pos": "top", "enter": "type"},
+        {"type": "icon", "name": "camera", "pos": "left", "size": "large", "enter": "pop", "loop": "float"},
+        {"type": "icon", "name": "battery", "pos": "right", "size": "medium", "enter": "pop", "label": "charging..."}
+      ]
+    },
+    {
+      "narration": "Take a 5 volt DC source, a switch, a 1 kilo ohm resistor and a 1 millifarad capacitor in series. At t equals zero the switch closes and current starts to flow.",
+      "visual": "Series RC circuit with switch",
+      "background": "plain",
+      "elements": [
+        {"type": "circuit", "components": ["battery", "switch", "resistor", "capacitor"], "labels": ["V₀ = 5 V", "t = 0", "R = 1 kΩ", "C = 1 mF"], "pos": "center"}
+      ]
+    },
+    {
+      "narration": "Apply Kirchhoff's voltage law around the loop. This gives a first order differential equation in charge, and solving it gives the capacitor voltage as V zero times one minus e to the power minus t by R C.",
+      "visual": "KVL to solution equations",
+      "background": "classroom",
+      "elements": [
+        {"type": "equation", "lines": ["V_0 = iR + \\frac{q}{C}", "R\\frac{dq}{dt} + \\frac{q}{C} = V_0", "v_C(t) = V_0\\left(1 - e^{-t/RC}\\right)", "i(t) = \\frac{V_0}{R}\\, e^{-t/RC}"], "pos": "center", "highlight": true, "label": "τ = RC = 1 kΩ × 1 mF = 1 s"}
+      ]
+    },
+    {
+      "narration": "On a graph, the capacitor voltage rises quickly at first and then flattens towards 5 volts, while the current decays exponentially towards zero.",
+      "visual": "v_C(t) rising and i(t) decaying",
+      "background": "plain",
+      "elements": [
+        {"type": "graph", "curves": [{"expr": "5*(1-exp(-x))", "label": "v_C (V)"}, {"expr": "5*exp(-x)", "label": "i·R (V)"}], "x_range": [0, 5], "x_label": "t (s)", "y_label": "volts", "title": "Charging curves, τ = 1 s", "pos": "center"}
+      ]
+    },
+    {
+      "narration": "The time constant tau sets the speed. After one tau the capacitor reaches 63.2 percent, and after five tau it is practically fully charged.",
+      "visual": "Time constant table",
+      "background": "plain",
+      "elements": [
+        {"type": "table", "columns": ["Time", "v_C / V₀", "v_C (V₀ = 5 V)"], "rows": [["1 τ", "63.2 %", "3.16 V"], ["2 τ", "86.5 %", "4.32 V"], ["3 τ", "95.0 %", "4.75 V"], ["5 τ", "99.3 %", "4.97 V"]], "pos": "center", "highlight_col": 1}
+      ]
+    },
+    {
+      "narration": "So remember: tau equals R C, the voltage rises as one minus e to the minus t by tau, and five time constants means fully charged. This idea is used in camera flashes, timers and filters.",
+      "visual": "Summary bullets and engineer character",
+      "background": "lab",
+      "elements": [
+        {"type": "bullets", "items": ["τ = RC", "v_C = V₀(1 − e^(−t/τ))", "≈ 5τ to fully charge", "Used in flashes, timers, filters"], "pos": "right"},
+        {"type": "character", "pose": "point", "pos": "left", "facing": "right"}
+      ]
+    }
+  ]
+}

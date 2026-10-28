@@ -1,0 +1,231 @@
+{
+  "title": "Backpropagation Explained",
+  "mood": "inspiring",
+  "theme": "dark",
+  "accent": "#A78BFA",
+  "scenes": [
+    {
+      "narration": "How does a neural network actually learn from its mistakes? The answer is an algorithm called backpropagation.",
+      "visual": "Title, brain icon and a thinking student",
+      "background": "abstract",
+      "elements": [
+        {
+          "type": "title",
+          "text": "Backpropagation",
+          "pos": "top",
+          "enter": "type"
+        },
+        {
+          "type": "icon",
+          "name": "brain",
+          "pos": "center",
+          "size": "large",
+          "enter": "pop",
+          "loop": "pulse"
+        },
+        {
+          "type": "character",
+          "pose": "think",
+          "pos": "left",
+          "say": "How does it learn?"
+        },
+        {
+          "type": "label",
+          "text": "learning from mistakes",
+          "pos": "right",
+          "start": 0.45
+        }
+      ]
+    },
+    {
+      "narration": "First comes the forward pass. The input flows through the layers, each neuron multiplies by its weights, and the network makes a prediction.",
+      "visual": "Neural network with signals flowing left to right",
+      "background": "plain",
+      "elements": [
+        {
+          "type": "network",
+          "layers": [
+            3,
+            4,
+            4,
+            2
+          ],
+          "labels": [
+            "Input",
+            "Hidden",
+            "Hidden",
+            "Output"
+          ],
+          "mode": "forward",
+          "pos": [
+            0.5,
+            0.48
+          ]
+        },
+        {
+          "type": "label",
+          "text": "Step 1: Forward pass",
+          "pos": [
+            0.2,
+            0.1
+          ],
+          "start": 0.1
+        }
+      ]
+    },
+    {
+      "narration": "Then we measure how wrong it was. The loss function compares the prediction with the correct answer. A bigger gap means a bigger loss.",
+      "visual": "Bar chart prediction vs target, loss formula",
+      "background": "plain",
+      "elements": [
+        {
+          "type": "chart",
+          "labels": [
+            "Prediction",
+            "Target"
+          ],
+          "values": [
+            0.3,
+            1.0
+          ],
+          "title": "Network output vs correct answer",
+          "pos": "left"
+        },
+        {
+          "type": "text",
+          "text": "Loss = (target − prediction)²",
+          "pos": "right",
+          "start": 0.35
+        },
+        {
+          "type": "icon",
+          "name": "target",
+          "pos": "top_right",
+          "size": "small",
+          "enter": "pop",
+          "start": 0.2
+        },
+        {
+          "type": "label",
+          "text": "Step 2: Compute the loss",
+          "pos": [
+            0.2,
+            0.1
+          ],
+          "start": 0.05
+        }
+      ]
+    },
+    {
+      "narration": "Here is the clever part. Using the chain rule, the error is sent backwards, layer by layer, to find how much each weight caused the mistake.",
+      "visual": "Same network with red gradients flowing right to left",
+      "background": "plain",
+      "elements": [
+        {
+          "type": "network",
+          "layers": [
+            3,
+            4,
+            4,
+            2
+          ],
+          "labels": [
+            "Input",
+            "Hidden",
+            "Hidden",
+            "Output"
+          ],
+          "mode": "backward",
+          "pos": [
+            0.5,
+            0.48
+          ]
+        },
+        {
+          "type": "label",
+          "text": "Step 3: Backward pass (chain rule)",
+          "pos": [
+            0.2,
+            0.1
+          ],
+          "start": 0.05,
+          "color": "#E5484D"
+        }
+      ]
+    },
+    {
+      "narration": "Each weight is then nudged in the opposite direction of its gradient. The learning rate decides how big that step is.",
+      "visual": "Gradient descent update rule in code",
+      "background": "plain",
+      "elements": [
+        {
+          "type": "code",
+          "language": "python",
+          "pos": "center_left",
+          "code": "# gradient descent update\nfor w in weights:\n    w.value -= learning_rate * w.grad\n\n# learning_rate = 0.01  (small steps)"
+        },
+        {
+          "type": "icon",
+          "name": "gear",
+          "pos": "right",
+          "size": "medium",
+          "enter": "pop",
+          "loop": "spin",
+          "label": "Step 4: Update"
+        }
+      ]
+    },
+    {
+      "narration": "Repeat forward, loss, backward and update thousands of times, and the loss keeps falling. That is how a network learns!",
+      "visual": "Training loop flow and a falling loss chart, cheering student",
+      "background": "classroom",
+      "elements": [
+        {
+          "type": "flow",
+          "steps": [
+            "Forward",
+            "Loss",
+            "Backward",
+            "Update"
+          ],
+          "pos": [
+            0.5,
+            0.2
+          ]
+        },
+        {
+          "type": "chart",
+          "labels": [
+            "Epoch 1",
+            "Epoch 2",
+            "Epoch 3",
+            "Epoch 4",
+            "Epoch 5"
+          ],
+          "values": [
+            2.3,
+            1.4,
+            0.8,
+            0.4,
+            0.2
+          ],
+          "title": "Training loss",
+          "pos": [
+            0.6,
+            0.6
+          ],
+          "start": 0.3
+        },
+        {
+          "type": "character",
+          "pose": "cheer",
+          "pos": [
+            0.14,
+            0.62
+          ],
+          "start": 0.55
+        }
+      ]
+    }
+  ]
+}
