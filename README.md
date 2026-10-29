@@ -229,36 +229,147 @@ Evaluate a run: `pip install -r requirements-eval.txt && python evaluate.py outp
 | `brew install` says /opt/homebrew is not writable | Homebrew belongs to another macOS user: `sudo -u <owner> -i brew install tesseract` |
 | An element disappeared from a scene | the layout pass removed it for lack of space; `preview.py` prints a `note:` for each one |
 
-## 9. Web app (in progress)
+## 9. Web app
 
-A multi-user web app wraps the same pipeline. `run.py` and `streamlit run app.py` keep working unchanged.
+A multi-user website around the same pipeline: sign in, type a topic or drop notes, watch the video being made live,
+then study with it. `python run.py` and `streamlit run app.py` keep working unchanged; the web app only *wraps*
+`text2video.pipeline.run` (two optional hooks: `on_event` and `Settings.extra["out_folder"]`).
 
+| | |
+|---|---|
+| ![Live progress](docs/screenshots/live-progress.png) | ![Video page with the study kit](docs/screenshots/video-study.png) |
+| ![Create a video](docs/screenshots/create.png) | ![Dashboard](docs/screenshots/dashboard.png) |
+| ![Design system, light](docs/screenshots/design-system.png) | ![Design system, dark](docs/screenshots/design-system-dark.png) |
+
+### Architecture
+
+```mermaid
+flowchart LR
+  B["Browser<br/>Next.js :3000"] -- "fetch + httpOnly cookies" --> API["FastAPI :8000<br/>auth · videos · study · share"]
+  B -- "Server-Sent Events<br/>(live progress)" --> API
+  API -- "SQLAlchemy" --> DB[("SQLite now<br/>PostgreSQL later")]
+  API -- "uploads, files" --> ST[["Storage<br/>local folder now, S3 later"]]
+  W["Worker<br/>python -m backend.worker"] -- "claims queued videos,<br/>writes progress events" --> DB
+  W -- "one child process per video" --> P["text2video.pipeline.run<br/>(unchanged)"]
+  P -- "story, scenes, study kit" --> Q["Ollama · Qwen3 8B<br/>on the Mac (Metal GPU)"]
+  P -. "optional fallback,<br/>only if the user chose it" .-> C["Claude API"]
+  P --> K["Kokoro TTS + renderer + FFmpeg"]
+  W -- "video, thumbnail, plan.json" --> ST
 ```
-browser ──HTTP/SSE──▶ backend/ (FastAPI)  ──writes job──▶ database (SQLite now, PostgreSQL later)
-                                                            ▲            │ queued videos
-                                                            │ progress   ▼
-                                    storage/<user>/<video>/ ◀── worker (python -m backend.worker)
-                                    video, gif, thumbnail,         runs text2video.pipeline.run
-                                    plan.json, srt, uploads        in a child process per video
-```
+
+1. **Create**: `POST /api/videos` saves the options and uploaded files and puts a row in `videos` with status `queued`.
+2. **Worker** claims it (an atomic `UPDATE … WHERE status='queued'`, so two workers never take the same video), runs the
+   pipeline in its own process and records every stage as a `job_events` row. A crashed job is retried once; a clean
+   shutdown hands it back without using up the retry.
+3. **Browser** follows `GET /api/videos/{id}/events` (SSE). It resumes after a dropped connection (`Last-Event-ID`).
+4. **After the video**: `plan.json` / `timeline.json` are copied into `stories`, `scenes`, `llm_usage`, then Qwen writes
+   the study kit (quiz, flashcards, summary). If that fails the kit is built from the plan, so it works offline.
 
 | Folder / file | Role |
 |---|---|
-| `backend/app/main.py` | FastAPI app (`/health`, `/api/videos`, SSE progress, file downloads) |
-| `backend/app/models.py` | database tables; `backend/migrations/` = Alembic migrations |
+| `backend/app/main.py` | FastAPI app; CSRF guard on writes from other sites; CORS for the frontend |
+| `backend/app/routes/` | `auth` (sign-in), `videos` (create, list, SSE, files), `study` (quiz, ratings, versions, share, PDF, CSV), `account` (options, settings, dashboard) |
+| `backend/app/models.py` | tables; `backend/migrations/` = Alembic migrations (work on SQLite and PostgreSQL) |
 | `backend/app/jobs.py` | job queue on the `videos` table: claim, progress, retry after a crash |
+| `backend/app/results.py` | after each run: `plan.json` / `timeline.json` into `stories`, `scenes`, `llm_usage` |
+| `backend/app/study.py` | study kit prompt, validation, plan-based fallback |
 | `backend/app/storage.py` | file storage interface (local folder now, S3-compatible later) |
-| `backend/worker.py` | background worker; `MAX_CONCURRENT_JOBS` videos at a time (default 1) |
-| `.env.example` | every setting; copy to `.env` |
+| `backend/worker.py` | background worker; `MAX_CONCURRENT_JOBS` videos at a time (1 on a 16 GB Mac) |
+| `frontend/src/components/ui/` | "liquid glass" design system; every component is shown at <http://localhost:3000/design> |
+| `frontend/src/app/` | pages: landing, login/signup/forgot/reset, create, video (live + player), library, dashboard, settings, share |
+| `.env.example`, `frontend/.env.example` | every setting; `make install` copies them to `.env` / `frontend/.env.local` |
+
+### Run it
 
 ```bash
-make install        # web packages into .venv, creates .env
-make dev            # database migrations, then API on :8000 + worker (Ctrl+C stops both)
+make install        # Python packages into .venv, frontend packages, creates .env files
+make dev            # migrations, then API :8000 + worker + website :3000 (Ctrl+C stops all three)
+open http://localhost:3000
+make test           # backend tests (pytest, no LLM needed) + frontend type check
+make lint           # ruff + black (backend), eslint + prettier (frontend);  make format fixes style
 make health         # Ollama reachable? model installed? FFmpeg? Kokoro files? database?
-make test           # pytest (no LLM needed)
-make docker-up      # API + worker in Docker; Ollama stays on the Mac (Docker on macOS cannot use the Metal GPU)
+make docker-up      # the same three services in Docker
 ```
 
-The pipeline hooks the web app uses are optional and off by default: `run(..., on_event=callback)` reports every stage
-(reading, story, review, scene i/n with the model that made it, voice i/n, render i/n, assemble, done), and
-`plan.json → planning` now also lists each model call (`calls`) and who made each scene (`scenes`).
+**Docker:** `docker compose up --build`, then <http://localhost:3000>. Ollama stays on the Mac: Docker on macOS cannot use
+the Apple GPU (Metal), so Qwen inside a container would run on the CPU several times slower. The containers reach it at
+`host.docker.internal:11434`. Database, videos and the development secret key live in the `appdata` volume.
+
+### What the website does
+
+- **Live pipeline view**: each stage, then one tile per scene showing when it was planned (and by Qwen, Claude or the
+  simple fallback layout), voiced and rendered, with a plain-words activity log.
+- **Video page**: player with clickable chapters; per scene, which model made it, retries and the quality-check notes;
+  every model call with tokens and seconds; downloads (MP4, GIF, SRT, plan.json).
+- **Scene editor**: change a scene's narration (or its visual elements as JSON) and render a new version. The new version
+  is rendered straight from the edited plan (no AI call, about 30 s for a short video); the original is kept.
+  The pipeline renders whole plans, so "per-scene" means only your edited scenes change, not that only they re-render.
+- **Simpler / Deeper**: the same topic one audience level down or up (Primary → Class 6-8 → Class 10 → PU → College → BE),
+  reusing your uploaded notes. Versions are linked (`parent_video_id`) and listed on the video page.
+- **Study kit**: 5-question quiz taken *before* and *after* watching (answers shown only after the second try), flashcards,
+  a short summary and a summary PDF (fpdf2; Hindi works with a Unicode font).
+- **Ratings**: overall, clarity, engagement, accuracy (1-5) and a comment.
+- **Researcher CSV** (Dashboard → Export): one row per video with how it was made, pre/post scores, gain and ratings.
+  People appear only as a stable code (`P-…`). Accounts listed in `RESEARCHER_EMAILS` can export everyone.
+- **Share links**: anyone with the link can watch the video and read its summary without an account; never your notes,
+  quiz answers or other videos. Links can be turned off at any time.
+- **Settings**: name, password, appearance (light / dark / system, reduced transparency, reduced motion), your own
+  Claude key (encrypted with a key derived from `SECRET_KEY`; used only for "Qwen + Claude" videos), log out everywhere,
+  delete account (removes every video and file).
+- **Languages**: English (US/UK voices) and Hindi (two Hindi voices; narration in Hindi, some on-screen labels may stay
+  in English). **Kannada is not offered: Kokoro has no Kannada voice.** Adding a language needs a voice for it first.
+
+**Accessibility:** labelled fields with errors read out by screen readers, full keyboard use (tabs with arrow keys, the
+dialog traps focus and closes on Esc), visible focus rings, colour never the only signal, charts with a table view,
+and the Mac's *Reduce transparency* / *Reduce motion* / *Increase contrast* settings followed automatically.
+
+**Database tables:** `users`, `auth_sessions`, `password_resets`, `rate_events`, `videos` (status, progress, file keys,
+`parent_video_id`), `job_events`, `stories` (script, full plan, reviewer notes, study kit), `scenes` (`made_by`, `outcome`,
+retries, quality issues, timings), `llm_usage`, `uploads`, `feedback`, `quiz_attempts`, `share_links`.
+Deleting a video or a user deletes all of its rows and files.
+
+### Sign-in
+
+Email + password (Argon2id hashes; at least 8 characters with a letter and a number) and optional Google sign-in.
+The browser holds two **httpOnly, SameSite=Lax cookies**: `t2v_access` (a 15-minute JWT, sent with every request) and
+`t2v_refresh` (30 days, sent only to `/auth`, replaced on every refresh; a stolen old one ends that login).
+"Log out everywhere" and a password reset sign out every browser at once, including tokens already handed out.
+Failed logins, sign-ups, reset emails and new videos are rate-limited (numbers in `.env.example`).
+
+| Endpoint | |
+|---|---|
+| `POST /auth/signup` `{name, email, password}` · `POST /auth/login` `{email, password}` | sign in (sets cookies) |
+| `POST /auth/refresh` · `GET /auth/me` · `GET /auth/providers` | new access token · who am I · is Google on |
+| `POST /auth/logout` · `POST /auth/logout-all` | this browser · every browser |
+| `POST /auth/forgot` `{email}` · `POST /auth/reset` `{token, password}` | reset link (printed in the API log in dev) |
+| `POST /auth/change-password` · `GET /auth/google/login?next=/create` | |
+
+**Forgot password in development:** with `SMTP_HOST` empty the email is printed in the terminal running `make dev`;
+copy the `http://localhost:3000/reset-password?token=...` link from there. For real email set the `SMTP_*` variables
+(any provider: Gmail app password, Brevo, Mailgun, Amazon SES ...).
+
+### Google sign-in (one-time setup, about 5 minutes)
+
+1. Open <https://console.cloud.google.com/>, create (or pick) a project.
+2. **Google Auth Platform → Branding**: app name, support email, developer email. Save.
+3. **Audience**: User type **External**. While the app is in *Testing*, add your own Google address under **Test users**
+   (only test users can sign in until you publish the app).
+4. **Data access**: add the scopes `openid`, `.../auth/userinfo.email`, `.../auth/userinfo.profile` (no review needed).
+5. **Clients → Create client** → Application type **Web application**:
+   - Authorized JavaScript origins: `http://localhost:3000`
+   - Authorized redirect URIs: `http://localhost:8000/auth/google/callback`
+6. Copy the **Client ID** and **Client secret** into `.env`:
+   ```
+   GOOGLE_CLIENT_ID=1234-abc.apps.googleusercontent.com
+   GOOGLE_CLIENT_SECRET=GOCSPX-...
+   ```
+7. Restart `make dev`. `GET /auth/providers` now says `"google": true` and the login page shows "Continue with Google".
+
+Signing in with Google links to an existing account with the same email. If that account's email was never proven
+(signed up with a password, never reset), its password is removed, because whoever typed it might not own the address.
+
+**Production:** add a second set of URLs to the same client (or make a separate production client):
+origin `https://your-domain`, redirect `https://your-domain/auth/google/callback` (or `https://api.your-domain/...`
+if the API is on its own subdomain), then set `PUBLIC_API_URL`, `FRONTEND_ORIGIN`, `APP_ENV=production` (cookies become
+`Secure`, HTTPS only) and a random `SECRET_KEY`. Publish the consent screen (Audience → *Publish app*) so any Google
+user can sign in. Keep the client secret only in the server's environment, never in the frontend.

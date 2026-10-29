@@ -1,4 +1,5 @@
 """The pipeline hooks added for the web app: Router call records and on_event. Old behaviour must not change."""
+
 import json
 import os
 
@@ -29,10 +30,21 @@ def test_router_records_which_model_answered():
     qwen = FakeLLM("qwen3:8b", "ollama", [{"x": 1}])
     r = Router(qwen, None, log=lambda *_: None)
     assert r.ask("s", "u", None, "scene 1") == {"x": 1}
-    assert r.outcomes["scene 1"] == {"model": "qwen3:8b", "provider": "ollama", "outcome": "primary_ok",
-                                     "retries": 0, "issues": []}
+    assert r.outcomes["scene 1"] == {
+        "model": "qwen3:8b",
+        "provider": "ollama",
+        "outcome": "primary_ok",
+        "retries": 0,
+        "issues": [],
+    }
     call = r.calls[0]
-    assert (call["step"], call["ok"], call["fell_back"], call["tokens_in"], call["tokens_out"]) == ("scene 1", True, False, 100, 20)
+    assert (call["step"], call["ok"], call["fell_back"], call["tokens_in"], call["tokens_out"]) == (
+        "scene 1",
+        True,
+        False,
+        100,
+        20,
+    )
 
 
 def test_router_records_fallback_to_claude():
@@ -53,10 +65,20 @@ def test_run_without_on_event_and_with_it(tmp_path):
     plan["scenes"] = plan["scenes"][:2]
     events, coarse = [], []
     folder = tmp_path / "out"
-    st = Settings(tts_engine="silent", width=320, height=180, fps=8, quality="draft", music=False, workers=1,
-                  out_dir=str(tmp_path), extra={"out_folder": str(folder)})
-    res = run(plan=plan, settings=st, log=lambda *_: None, on_event=events.append,
-              progress=lambda *a: coarse.append(a[0]))
+    st = Settings(
+        tts_engine="silent",
+        width=320,
+        height=180,
+        fps=8,
+        quality="draft",
+        music=False,
+        workers=1,
+        out_dir=str(tmp_path),
+        extra={"out_folder": str(folder)},
+    )
+    res = run(
+        plan=plan, settings=st, log=lambda *_: None, on_event=events.append, progress=lambda *a: coarse.append(a[0])
+    )
     assert res["folder"] == str(folder) and os.path.isfile(folder / "video.mp4")
     stages = [e["stage"] for e in events]
     assert stages[0] == "story" and events[0]["status"] == "skipped"

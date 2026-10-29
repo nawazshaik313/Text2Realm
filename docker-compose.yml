@@ -1,7 +1,7 @@
-# Local stack in Docker: API + worker (+ frontend from phase A4).
-# Ollama is NOT in Docker here: Docker on macOS has no access to the Apple GPU (Metal), so Qwen would run on the CPU
-# several times slower. It stays on the Mac and the containers reach it at host.docker.internal.
-#   docker compose up --build        then open http://localhost:8000/health
+# Local stack in Docker: API + worker + frontend.
+# Ollama is NOT in Docker: Docker on macOS cannot use the Apple GPU (Metal), so Qwen would run on the CPU several
+# times slower. It stays on the Mac and the containers reach it at host.docker.internal.
+#   docker compose up --build      then open http://localhost:3000   (API health: http://localhost:8000/health)
 
 x-backend: &backend
   build:
@@ -9,12 +9,12 @@ x-backend: &backend
     dockerfile: backend/Dockerfile
   env_file: .env
   environment:
-    DATABASE_URL: sqlite:////data/app.db
-    STORAGE_DIR: /data/storage
+    DATABASE_URL: ${DOCKER_DATABASE_URL:-sqlite:////app/data/app.db}   # or postgresql+psycopg://... (Part B)
+    STORAGE_DIR: /app/data/storage
     MODELS_DIR: /app/models
     OLLAMA_HOST: http://host.docker.internal:11434
   volumes:
-    - appdata:/data
+    - appdata:/app/data                # database, videos, dev secret key: shared by API and worker
     - ./models:/app/models:ro          # Kokoro voice files (python download_models.py)
   extra_hosts:
     - "host.docker.internal:host-gateway"
@@ -35,9 +35,21 @@ services:
   worker:
     <<: *backend
     command: ["python", "-m", "backend.worker"]
+    stop_grace_period: 30s             # lets a running video be handed back to the queue cleanly
     depends_on:
       backend:
-        condition: service_healthy   # the API runs the database migrations first
+        condition: service_healthy     # the API runs the database migrations first
+
+  frontend:
+    build:
+      context: frontend
+      args:
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:8000}   # baked into the browser code
+    ports:
+      - "3000:3000"
+    depends_on:
+      - backend
+    restart: unless-stopped
 
 volumes:
   appdata:

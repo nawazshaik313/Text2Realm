@@ -3,6 +3,7 @@
 Keys look like "<user_id>/<video_id>/video.mp4". LocalStorage keeps them under STORAGE_DIR; an S3-compatible backend
 can implement the same methods later (work_dir = temporary folder, publish = upload it, response = presigned redirect).
 """
+
 import shutil
 from abc import ABC, abstractmethod
 from pathlib import Path
@@ -30,6 +31,10 @@ class Storage(ABC):
 
     @abstractmethod
     def delete_prefix(self, prefix: str) -> None: ...
+
+    @abstractmethod
+    def copy_prefix(self, src: str, dst: str) -> list[str]:
+        """Copy every file under src to dst; returns the new keys."""
 
     @abstractmethod
     def response(self, key: str, filename: str, media_type: str | None = None, inline: bool = True) -> Response:
@@ -68,12 +73,20 @@ class LocalStorage(Storage):
         if p != self.root:
             shutil.rmtree(p, ignore_errors=True)
 
+    def copy_prefix(self, src, dst):
+        s, d = self._path(src), self._path(dst)
+        if not s.is_dir():
+            return []
+        shutil.copytree(s, d, dirs_exist_ok=True)
+        return [f"{dst}/{p.relative_to(d)}" for p in sorted(d.rglob("*")) if p.is_file()]
+
     def response(self, key, filename, media_type=None, inline=True):
         p = self._path(key)
         if not p.is_file():
             raise HTTPException(404, "File not found")
-        return FileResponse(p, media_type=media_type, filename=filename,
-                            content_disposition_type="inline" if inline else "attachment")
+        return FileResponse(
+            p, media_type=media_type, filename=filename, content_disposition_type="inline" if inline else "attachment"
+        )
 
 
 _storage: Storage | None = None

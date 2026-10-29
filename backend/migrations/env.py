@@ -1,4 +1,5 @@
 """Alembic environment. The database URL comes from DATABASE_URL (or .env), never from alembic.ini."""
+
 from logging.config import fileConfig
 
 from alembic import context
@@ -15,8 +16,14 @@ target_metadata = Base.metadata
 
 def run_migrations_offline():
     from backend.app.config import get_config
-    context.configure(url=get_config().db_url, target_metadata=target_metadata, literal_binds=True,
-                      render_as_batch=True, dialect_opts={"paramstyle": "named"})
+
+    context.configure(
+        url=get_config().db_url,
+        target_metadata=target_metadata,
+        literal_binds=True,
+        render_as_batch=True,
+        dialect_opts={"paramstyle": "named"},
+    )
     with context.begin_transaction():
         context.run_migrations()
 

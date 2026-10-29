@@ -1,25 +1,20 @@
 """Request dependencies. Every route that touches user data depends on current_user."""
-from fastapi import Depends, HTTPException
-from sqlalchemy import select
+
+from fastapi import Depends, HTTPException, Request
 from sqlalchemy.orm import Session
 
-from .config import get_config
+from .auth import ACCESS_COOKIE
 from .db import get_db
 from .models import User, Video
+from .security import read_access_token
 
-DEV_EMAIL = "local@localhost"
 
-
-def current_user(db: Session = Depends(get_db)) -> User:
-    # Phase A1 placeholder: with DEV_SINGLE_USER=true every request is the one local user.
-    # Phase A3 replaces this with the signed-in user from the session cookie.
-    if not get_config().dev_single_user:
+def current_user(request: Request, db: Session = Depends(get_db)) -> User:
+    """The signed-in user from the access cookie. 401 tells the browser to call /auth/refresh and retry once."""
+    claims = read_access_token(request.cookies.get(ACCESS_COOKIE, ""))
+    user = db.get(User, claims["sub"]) if claims else None
+    if user is None or claims.get("tv") != user.token_version:
         raise HTTPException(401, "Please sign in")
-    user = db.scalar(select(User).where(User.email == DEV_EMAIL))
-    if user is None:
-        user = User(email=DEV_EMAIL, name="Local user", email_verified=True)
-        db.add(user)
-        db.commit()
     return user
 
 

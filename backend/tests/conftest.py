@@ -18,7 +18,7 @@ def env(tmp_path, monkeypatch):
     url = f"sqlite:///{tmp_path / 'test.db'}"
     monkeypatch.setenv("DATABASE_URL", url)
     monkeypatch.setenv("STORAGE_DIR", str(tmp_path / "storage"))
-    monkeypatch.setenv("DEV_SINGLE_USER", "true")
+    monkeypatch.setenv("SECRET_KEY", "test-secret-key-test-secret-key-0123456789")
     monkeypatch.setenv("ANTHROPIC_API_KEY", "")
     get_config.cache_clear()
     storagemod.set_storage(None)
@@ -30,18 +30,52 @@ def env(tmp_path, monkeypatch):
     get_config.cache_clear()
 
 
+PASSWORD = "correct horse 42"
+
+
+@pytest.fixture(autouse=True)
+def no_model_for_study_kit(monkeypatch):
+    """Tests never call Ollama: the study-kit model step fails, so the kit is built from the plan."""
+
+    def offline(*a, **k):
+        raise RuntimeError("no model in tests")
+
+    monkeypatch.setattr("backend.app.study.make_study_kit", offline)
+
+
 @pytest.fixture()
-def client(env):
+def app(env):
+    from backend.app.main import create_app
+
+    return create_app()
+
+
+def new_client(app):
     from fastapi.testclient import TestClient
 
-    from backend.app.main import create_app
-    with TestClient(create_app()) as c:
+    return TestClient(app)
+
+
+@pytest.fixture()
+def anon(app):
+    """A browser that is not signed in."""
+    with new_client(app) as c:
+        yield c
+
+
+@pytest.fixture()
+def client(app):
+    """A browser signed in as a@example.com."""
+    with new_client(app) as c:
+        r = c.post("/auth/signup", json={"name": "A", "email": "a@example.com", "password": PASSWORD})
+        assert r.status_code == 201, r.text
         yield c
 
 
 @pytest.fixture()
 def db(env):
     from backend.app.db import SessionLocal
+
     with SessionLocal() as s:
         yield s
 
@@ -49,6 +83,20 @@ def db(env):
 @pytest.fixture(scope="session")
 def tiny_mp4(tmp_path_factory):
     path = tmp_path_factory.mktemp("media") / "tiny.mp4"
-    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i", "color=c=blue:s=320x180:d=2",
-                    "-pix_fmt", "yuv420p", str(path)], check=True)
+    subprocess.run(
+        [
+            "ffmpeg",
+            "-y",
+            "-loglevel",
+            "error",
+            "-f",
+            "lavfi",
+            "-i",
+            "color=c=blue:s=320x180:d=2",
+            "-pix_fmt",
+            "yuv420p",
+            str(path),
+        ],
+        check=True,
+    )
     return path

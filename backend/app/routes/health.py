@@ -1,4 +1,5 @@
 """GET /health: is everything the pipeline needs available?"""
+
 import shutil
 
 import requests
@@ -23,8 +24,14 @@ def check_ollama(host: str, model: str) -> dict:
         r.raise_for_status()
         names = [m.get("name", "") for m in r.json().get("models", [])]
     except Exception as e:
-        return {"reachable": False, "host": host, "model": model, "model_installed": False,
-                "hint": "Start Ollama: `ollama serve` or open the Ollama app", "error": str(e)[:200]}
+        return {
+            "reachable": False,
+            "host": host,
+            "model": model,
+            "model_installed": False,
+            "hint": "Start Ollama: `ollama serve` or open the Ollama app",
+            "error": str(e)[:200],
+        }
     installed = model in names or (":" not in model and any(n.split(":")[0] == model for n in names))
     out = {"reachable": True, "host": host, "model": model, "model_installed": installed, "installed_models": names}
     if not installed:
@@ -54,11 +61,17 @@ def health(db: Session = Depends(get_db)):
         "storage": storage,
         "ollama": ollama,
         "ffmpeg": {"found": bool(ffmpeg), "path": ffmpeg, **({} if ffmpeg else {"hint": "brew install ffmpeg"})},
-        "kokoro": {"present": not missing, "dir": str(cfg.models_path), "missing": missing,
-                   **({"hint": "python download_models.py"} if missing else {})},
+        "kokoro": {
+            "present": not missing,
+            "dir": str(cfg.models_path),
+            "missing": missing,
+            **({"hint": "python download_models.py"} if missing else {}),
+        },
         "claude": {"configured": bool(cfg.anthropic_api_key), "model": cfg.claude_fallback_model},
-        "jobs": {"queued": counts.get(VideoStatus.QUEUED, 0),
-                 "running": sum(counts.get(s, 0) for s in VideoStatus.ACTIVE)},
+        "jobs": {
+            "queued": counts.get(VideoStatus.QUEUED, 0),
+            "running": sum(counts.get(s, 0) for s in VideoStatus.ACTIVE),
+        },
     }
     # Ready to make videos with local models only. Claude is optional and never required.
     body["ok"] = bool(database["ok"] and storage["ok"] and ollama["model_installed"] and ffmpeg and not missing)

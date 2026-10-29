@@ -1,4 +1,5 @@
 """API, job queue, worker job runner and SSE progress, with the pipeline mocked (no LLM, no rendering)."""
+
 import json
 import shutil
 from datetime import timedelta
@@ -15,6 +16,7 @@ def create(client, **opts):
 
 def test_health_reports_each_dependency(client, monkeypatch):
     from backend.app.routes import health
+
     monkeypatch.setattr(health, "check_ollama", lambda host, model: {"reachable": False, "model_installed": False})
     body = client.get("/health").json()
     assert body["database"]["ok"] and body["storage"]["ok"]
@@ -32,20 +34,26 @@ def test_create_list_get_video(client):
     assert client.get(f"/api/videos/{v['id']}/files/video").status_code == 404  # not ready yet
 
 
-@pytest.mark.parametrize("opts,files,code", [
-    ({"topic": ""}, None, 422),                                   # nothing to explain
-    ({"voice": "nope"}, None, 422),
-    ({"duration": 999}, None, 422),
-    ({}, [("files", ("x.exe", b"MZ", "application/octet-stream"))], 422),
-])
+@pytest.mark.parametrize(
+    "opts,files,code",
+    [
+        ({"topic": ""}, None, 422),  # nothing to explain
+        ({"voice": "nope"}, None, 422),
+        ({"duration": 999}, None, 422),
+        ({}, [("files", ("x.exe", b"MZ", "application/octet-stream"))], 422),
+    ],
+)
 def test_create_video_rejects_bad_input(client, opts, files, code):
     r = client.post("/api/videos", data={"options": json.dumps({"topic": "t", **opts})}, files=files)
     assert r.status_code == code
 
 
 def test_upload_is_stored_under_user_and_video(client, env):
-    r = client.post("/api/videos", data={"options": json.dumps({"topic": ""})},
-                    files=[("files", ("../../notes.txt", b"Ohm's law: V = IR", "text/plain"))])
+    r = client.post(
+        "/api/videos",
+        data={"options": json.dumps({"topic": ""})},
+        files=[("files", ("../../notes.txt", b"Ohm's law: V = IR", "text/plain"))],
+    )
     assert r.status_code == 201, r.text
     v = r.json()
     stored = list((env / "storage").rglob("*notes.txt"))
@@ -96,29 +104,90 @@ def test_events_move_status_and_progress_forward(client, db):
     assert db.get(Video, vid).progress == 32
 
 
+SCENE = {
+    "narration": "Current is the flow of charge.",
+    "visual": "a wire",
+    "background": "lab",
+    "elements": [{"type": "equation", "lines": ["V = IR"]}],
+}
+PLAN = {
+    "title": "Ohm's Law",
+    "subject": "physics",
+    "audience": "cbse10",
+    "mood": "calm",
+    "scenes": [SCENE],
+    "planning": {
+        "review": {"status": "off", "issues": []},
+        "scenes": [
+            {
+                "index": 0,
+                "made_by": "qwen",
+                "model": "qwen3:8b",
+                "outcome": "primary_fixed",
+                "retries": 1,
+                "issues": ["no equation"],
+            }
+        ],
+        "calls": [
+            {
+                "step": "story",
+                "model": "qwen3:8b",
+                "provider": "ollama",
+                "tokens_in": 500,
+                "tokens_out": 200,
+                "seconds": 20.5,
+                "attempts": 1,
+                "ok": True,
+                "fell_back": False,
+            },
+            {
+                "step": "scene 1",
+                "model": "qwen3:8b",
+                "provider": "ollama",
+                "tokens_in": 300,
+                "tokens_out": 90,
+                "seconds": 6.0,
+                "attempts": 2,
+                "ok": True,
+                "fell_back": False,
+            },
+        ],
+    },
+}
+TIMELINE = {"scenes": [{**SCENE, "duration": 2.0, "start_time": 0.0, "speech": 1.5}]}
+
+
 def fake_pipeline(tiny_mp4, seen):
     def run(topic=None, plan=None, settings=None, progress=None, log=print, on_event=None):
         seen["settings"] = settings
         folder = settings.extra["out_folder"]
-        for e in ({"stage": "story", "status": "done", "title": "Ohm's Law"},
-                  {"stage": "scene", "status": "done", "index": 1, "total": 1, "made_by": "qwen"},
-                  {"stage": "voice", "index": 1, "total": 1},
-                  {"stage": "render", "index": 1, "total": 1},
-                  {"stage": "done", "duration_s": 2.0}):
+        for e in (
+            {"stage": "story", "status": "done", "title": "Ohm's Law"},
+            {"stage": "scene", "status": "done", "index": 1, "total": 1, "made_by": "qwen"},
+            {"stage": "voice", "index": 1, "total": 1},
+            {"stage": "render", "index": 1, "total": 1},
+            {"stage": "done", "duration_s": 2.0},
+        ):
             on_event(e)
         shutil.copy(tiny_mp4, f"{folder}/video.mp4")
-        for name, body in (("plan.json", {"title": "Ohm's Law", "subject": "physics", "scenes": []}),
-                           ("timeline.json", {"scenes": [{"duration": 2.0}]})):
+        for name, body in (("plan.json", PLAN), ("timeline.json", TIMELINE)):
             with open(f"{folder}/{name}", "w") as f:
                 json.dump(body, f)
         open(f"{folder}/subtitles.srt", "w").close()
-        return {"video": f"{folder}/video.mp4", "plan": f"{folder}/plan.json", "timeline": f"{folder}/timeline.json",
-                "subtitles": f"{folder}/subtitles.srt", "folder": folder}
+        return {
+            "video": f"{folder}/video.mp4",
+            "plan": f"{folder}/plan.json",
+            "timeline": f"{folder}/timeline.json",
+            "subtitles": f"{folder}/subtitles.srt",
+            "folder": folder,
+        }
+
     return run
 
 
 def test_job_runs_and_progress_streams_over_sse(client, db, env, tiny_mp4, monkeypatch):
     from backend import worker
+
     seen = {}
     monkeypatch.setattr("text2video.pipeline.run", fake_pipeline(tiny_mp4, seen))
     monkeypatch.setattr(worker.get_config(), "anthropic_api_key", "sk-test")
@@ -141,11 +210,11 @@ def test_job_runs_and_progress_streams_over_sse(client, db, env, tiny_mp4, monke
         assert r.headers["content-type"].startswith("text/event-stream")
         body = "".join(r.iter_text())
     kinds = [line.split(": ", 1)[1] for line in body.splitlines() if line.startswith("event: ")]
-    assert kinds.count("progress") == 6 and kinds[-1] == "end"
+    assert kinds.count("progress") == 7 and kinds[-1] == "end"  # 5 pipeline + finished + study kit
     assert '"made_by": "qwen"' in body
     # resume after the 3rd event: only the later ones are sent again
     with client.stream("GET", f"/api/videos/{vid}/events", headers={"Last-Event-ID": "3"}) as r:
-        assert "".join(r.iter_text()).count("event: progress") == 3
+        assert "".join(r.iter_text()).count("event: progress") == 4
 
 
 def test_failed_job_reports_error(client, db, monkeypatch):
@@ -153,6 +222,7 @@ def test_failed_job_reports_error(client, db, monkeypatch):
 
     def boom(**kw):
         raise RuntimeError("Cannot reach Ollama")
+
     monkeypatch.setattr("text2video.pipeline.run", boom)
     vid = create(client).json()["id"]
     jobs.claim_next(db, "w")
@@ -173,6 +243,7 @@ class DeadProcess:
 
 def test_worker_requeues_a_job_whose_process_died(client, db):
     from backend.worker import Worker
+
     vid = create(client).json()["id"]
     jobs.claim_next(db, "w")
     w = Worker()

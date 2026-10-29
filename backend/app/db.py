@@ -1,4 +1,5 @@
 """SQLAlchemy engine and sessions. The same code runs on SQLite (local) and PostgreSQL (server)."""
+
 from pathlib import Path
 
 from sqlalchemy import create_engine, event
@@ -27,6 +28,7 @@ def configure(url: str | None = None):
             Path(path).parent.mkdir(parents=True, exist_ok=True)
     engine = create_engine(url, **kwargs)
     if url.startswith("sqlite"):
+
         @event.listens_for(engine, "connect")
         def _sqlite_pragmas(conn, _):  # WAL lets the API read while the worker writes progress
             cur = conn.cursor()
@@ -34,6 +36,7 @@ def configure(url: str | None = None):
             cur.execute("PRAGMA foreign_keys=ON")
             cur.execute("PRAGMA busy_timeout=30000")
             cur.close()
+
     SessionLocal.configure(bind=engine)
     return engine
 

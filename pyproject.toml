@@ -1,0 +1,28 @@
+# Lint/format settings for the web app (backend/). The original pipeline (text2video/, app.py, run.py) is left as is.
+[tool.black]
+line-length = 120
+target-version = ["py312"]
+include = '^/backend/.*\.pyi?$'
+extend-exclude = '^/backend/migrations/versions/'
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+src = ["."]
+include = ["backend/**/*.py"]
+extend-exclude = ["backend/migrations/versions"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "S", "SIM"]
+ignore = [
+  "S101",   # assert is how pytest checks
+  "B008",   # FastAPI's Depends() in defaults is the intended pattern
+  "S603", "S607",  # ffmpeg is called with a fixed argument list
+  "SIM117",
+]
+
+[tool.ruff.lint.per-file-ignores]
+"backend/tests/*" = ["S105", "S106", "E731"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["backend", "text2video"]
